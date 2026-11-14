@@ -1,0 +1,8 @@
+target/
+backups/
+demo-output/
+*.class
+*.iml
+.idea/
+.vscode/
+.DS_Store

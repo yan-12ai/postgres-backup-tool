@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['17', '21']
+    name: Java ${{ matrix.java }} + PostgreSQL 16
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+
+      - name: Build and run JUnit tests
+        run: mvn -B clean package
+
+      - name: Install psql client
+        run: sudo apt-get update -q && sudo apt-get install -y -q postgresql-client
+
+      - name: End-to-end backup and restore
+        run: bash scripts/ci-e2e.sh
+
+      - name: Upload runnable jar
+        if: matrix.java == '17'
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-backup-tool-jar
+          path: target/postgres-backup-tool-*-all.jar
